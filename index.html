@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Greek Gods on Screen: Colour Grading Moodboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0e0d0b; --ink:#efe8db; --dim:#8b8478; --line:#26231e; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"IBM Plex Mono",monospace; font-size:12px; padding:48px 40px 120px; }
+  h1 { font-family:"Cormorant Garamond",serif; font-size:56px; font-weight:700; line-height:1; }
+  h2 { font-family:"Cormorant Garamond",serif; font-size:30px; font-weight:700; margin:64px 0 6px; }
+  .sub { color:var(--dim); margin:12px 0 0; max-width:760px; line-height:1.6; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 0; margin-top:24px; border-bottom:1px solid var(--line); display:flex; gap:18px; }
+  nav a { color:var(--dim); text-decoration:none; } nav a:hover { color:var(--ink); }
+
+  /* Wall: every frame, one row per title */
+  .wall { margin-top:18px; }
+  .wrow { display:grid; grid-template-columns:170px repeat(6,1fr) 46px; align-items:stretch; }
+  .wrow .lab { display:flex; flex-direction:column; justify-content:center; padding-right:12px; color:var(--dim); line-height:1.35; }
+  .wrow .lab b { color:var(--ink); font-weight:500; }
+  .wrow img { width:100%; aspect-ratio:2/1; object-fit:cover; display:block; cursor:zoom-in; }
+  .wrow .chip { display:flex; flex-direction:column; }
+  .wrow .chip div { flex:1; }
+
+  /* Cards */
+  .card { display:grid; grid-template-columns:320px 1fr; gap:28px; padding:36px 0; border-top:1px solid var(--line); }
+  .rank { font-family:"Cormorant Garamond",serif; font-size:64px; font-weight:700; line-height:.9; color:var(--dim); }
+  .title { font-family:"Cormorant Garamond",serif; font-size:30px; font-weight:700; margin-top:6px; line-height:1.05; }
+  .row { color:var(--dim); margin-top:6px; }
+  .mood { margin-top:14px; line-height:1.6; }
+  .bar { display:flex; height:44px; margin-top:18px; border-radius:3px; overflow:hidden; }
+  .bar div { cursor:pointer; }
+  .hexes { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:8px; color:var(--dim); }
+  .hexes span { cursor:pointer; } .hexes span:hover { color:var(--ink); }
+  .hexes i { display:inline-block; width:8px; height:8px; margin-right:4px; vertical-align:0; }
+  .acc { margin-top:14px; display:flex; align-items:center; gap:10px; color:var(--dim); cursor:pointer; }
+  .acc i { width:28px; height:28px; border-radius:50%; display:block; }
+  .mosaic { display:grid; grid-template-columns:repeat(3,1fr); align-content:start; }
+  .mosaic img { width:100%; aspect-ratio:2/1; object-fit:cover; display:block; cursor:zoom-in; }
+
+  .lb { position:fixed; inset:0; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; z-index:10; cursor:zoom-out; }
+  .lb.on { display:flex; } .lb img { max-width:92vw; max-height:88vh; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:4px; opacity:0; transition:opacity .2s; z-index:11; }
+  .toast.on { opacity:1; }
+  .foot { color:var(--dim); margin-top:48px; line-height:1.6; max-width:760px; }
+</style>
+</head>
+<body>
+<h1>Greek Gods on Screen</h1>
+<p class="sub">The 11 biggest Greek myth films and series, ranked by worldwide box office (films) or total views (series). Every title gets 6 frames, and each palette is extracted from those frames, sorted dark to light and sized by how much of the image each colour covers. Click a frame to enlarge it; click a colour to copy its hex.</p>
+<nav><a href="#wall">Wall: all frames</a><a href="#cards">Per-title palettes</a></nav>
+
+<h2 id="wall">The wall</h2>
+<p class="sub" style="margin:0">One row per title, in rank order. The strip on the right shows each title's accent colour.</p>
+<div class="wall" id="wallEl"></div>
+
+<h2 id="cards">Per-title palettes</h2>
+<div id="cardsEl"></div>
+
+<p class="foot">Frames are publicity stills and screen captures found through web image search, cropped to 2:1. Palettes are median-cut quantised from all 6 frames per title, so they show the overall grade, not a single shot. The accent is the most saturated colour covering at least 2% of the frames, ignoring skin tones and near-white or near-black.</p>
+
+<div class="lb" id="lb"><img id="lbImg" alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const T = [
+  {k:"odyssey", t:"The Odyssey", y:"2026 · film · Nolan", n:"$1.0B+ worldwide",
+   mood:"Cold, steel-grey sea and overcast daylight, broken up by firelit night scenes in amber. Shot on IMAX film with natural light, so it stays low in saturation: no fantasy glow anywhere."},
+  {k:"wonderwoman", t:"Wonder Woman", y:"2017 · film", n:"$822M",
+   mood:"Themyscira is the most saturated world here: turquoise water, green cliffs and gold armour, in a teal-heavy grade. London and the war scenes drain into blue-black."},
+  {k:"troy", t:"Troy", y:"2004 · film", n:"$497M",
+   mood:"High-key and sun-bleached: sand, bronze and dust under a white sky. A warm, honest daylight grade with almost no colour push. Gods are offscreen, so the film has no divine palette."},
+  {k:"clash", t:"Clash of the Titans", y:"2010 · film", n:"$493M",
+   mood:"Desaturated grey-brown stone with ember-orange firelight. Medusa's lair is pure torchlit amber; the Kraken sequence swings to cold storm teal."},
+  {k:"wrath", t:"Wrath of the Titans", y:"2012 · film", n:"$305M",
+   mood:"Dust, ash and lava. Daylight scenes are bleached khaki; Tartarus and Kronos are molten orange against soot black. The warmest grade of the live-action films."},
+  {k:"herc97", t:"Hercules (Disney)", y:"1997 · animated film", n:"$252M",
+   mood:"Night-heavy navy and violet, with terracotta and Greek-vase reds for the Muses. Hades' blue-to-orange flame is the loudest accent in the whole moodboard."},
+  {k:"herc14", t:"Hercules", y:"2014 · film", n:"$244M",
+   mood:"Leather, mud and olive drab. A gritty, gods-free earth grade: warm browns and greyed greens, skies always overcast."},
+  {k:"immortals", t:"Immortals", y:"2011 · film · Tarsem", n:"$227M",
+   mood:"Caravaggio chiaroscuro: crushed blacks, gold-leaf gods, sepia mortals. The most painterly grade on the list, close to monochrome gold."},
+  {k:"pjfilm", t:"Percy Jackson: The Lightning Thief", y:"2010 · film", n:"$226M",
+   mood:"Mostly naturalistic: forest greens and lake teal at camp, warm interiors, a burst of fire orange in the Underworld. Far less blue than its posters suggest."},
+  {k:"pjseries", t:"Percy Jackson and the Olympians", y:"2023– · Disney+ series", n:"31.5M views (S1, US)",
+   mood:"Golden-hour warmth: camp-shirt orange, amber backlight and soft skin tones, cut with grey-blue seascapes. Warmer and softer than the film."},
+  {k:"kaos", t:"KAOS", y:"2024 · Netflix series", n:"~26M views",
+   mood:"Sunny Mediterranean villa: cream, sand and gilt interiors, with pops of tracksuit blue and patterned shirts. The only light, playful grade in the genre."},
+];
+
+const lb = document.getElementById("lb"), lbImg = document.getElementById("lbImg"), toast = document.getElementById("toast");
+const zoom = src => { lbImg.src = src; lb.classList.add("on"); };
+lb.onclick = () => lb.classList.remove("on");
+document.addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("on"); });
+const copy = h => { navigator.clipboard.writeText(h); toast.textContent = "Copied " + h; toast.classList.add("on"); setTimeout(() => toast.classList.remove("on"), 1100); };
+const shots = k => [1,2,3,4,5,6].map(i => `stills/${k}_${i}.jpg`);
+
+fetch("palettes.json").then(r => r.json()).then(P => {
+  document.getElementById("wallEl").innerHTML = T.map((x, i) => `
+    <div class="wrow">
+      <div class="lab"><b>${i+1}. ${x.t}</b>${x.n}</div>
+      ${shots(x.k).map(s => `<img src="${s}" loading="lazy" alt="${x.t} frame">`).join("")}
+      <div class="chip"><div style="background:${P[x.k].accent}" title="${P[x.k].accent}"></div></div>
+    </div>`).join("");
+
+  document.getElementById("cardsEl").innerHTML = T.map((x, i) => {
+    const g = P[x.k].grade;
+    return `
+    <div class="card">
+      <div>
+        <div class="rank">${String(i+1).padStart(2,"0")}</div>
+        <div class="title">${x.t}</div>
+        <div class="row">${x.y}<br>${x.n}</div>
+        <div class="mood">${x.mood}</div>
+        <div class="bar">${g.map(c => `<div data-h="${c.hex}" style="background:${c.hex};flex:${c.pct}" title="${c.hex} · ${c.pct}%"></div>`).join("")}</div>
+        <div class="hexes">${g.map(c => `<span data-h="${c.hex}"><i style="background:${c.hex}"></i>${c.hex}</span>`).join("")}</div>
+        <div class="acc" data-h="${P[x.k].accent}"><i style="background:${P[x.k].accent}"></i>accent ${P[x.k].accent}</div>
+      </div>
+      <div class="mosaic">${shots(x.k).map(s => `<img src="${s}" loading="lazy" alt="${x.t} frame">`).join("")}</div>
+    </div>`;
+  }).join("");
+
+  document.querySelectorAll("img").forEach(im => im.onclick = () => zoom(im.src));
+  document.querySelectorAll("[data-h]").forEach(el => el.onclick = () => copy(el.dataset.h));
+});
+</script>
+</body>
+</html>
