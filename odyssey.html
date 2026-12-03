@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Odyssey (2026): Colour Grading Deep Dive</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0c0d0d; --ink:#ece6d8; --dim:#857f73; --line:#24231f; --panel:#121313; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"IBM Plex Mono",monospace; font-size:12px; line-height:1.55; }
+  a { color:inherit; }
+  .wrap { padding:0 40px; max-width:1480px; margin:0 auto; }
+  .serif { font-family:"Cormorant Garamond",serif; }
+  h2 { font-family:"Cormorant Garamond",serif; font-size:38px; font-weight:700; line-height:1.05; }
+  h3 { font-family:"Cormorant Garamond",serif; font-size:30px; font-weight:700; line-height:1.1; }
+  .k { color:var(--dim); text-transform:uppercase; letter-spacing:.08em; font-size:10.5px; }
+  .dim { color:var(--dim); }
+  section { padding:72px 0 0; }
+  .lede { max-width:720px; margin-top:10px; color:#c9c2b3; font-size:13px; }
+
+  /* hero */
+  .hero { position:relative; height:78vh; min-height:520px; max-height:760px; background:#000 center/cover no-repeat; }
+  .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(12,13,13,.1) 30%,rgba(12,13,13,.95)); }
+  .hero .in { position:absolute; left:40px; right:40px; bottom:40px; z-index:1; }
+  .hero h1 { font-family:"Cormorant Garamond",serif; font-size:96px; font-weight:700; line-height:.9; letter-spacing:-.01em; }
+  .hero p { max-width:640px; margin-top:14px; font-size:13px; color:#d8d1c2; }
+  .back { position:absolute; top:22px; left:40px; z-index:2; color:#d8d1c2; text-decoration:none; }
+  .back:hover { color:#fff; }
+
+  nav { position:sticky; top:0; z-index:5; background:rgba(12,13,13,.94); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; gap:20px; padding-top:12px; padding-bottom:12px; overflow-x:auto; white-space:nowrap; }
+  nav a { color:var(--dim); text-decoration:none; } nav a:hover { color:var(--ink); }
+
+  /* numbers */
+  .nums { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--line); margin-top:28px; border:1px solid var(--line); }
+  .num { background:var(--bg); padding:20px; }
+  .num b { display:block; font-family:"Cormorant Garamond",serif; font-size:44px; font-weight:700; line-height:1; margin:6px 0 6px; }
+  .rules { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:20px; margin-top:32px; }
+  .rule { border-top:1px solid var(--line); padding-top:14px; }
+  .rule .n { font-family:"Cormorant Garamond",serif; font-size:22px; color:var(--dim); }
+  .rule h4 { font-size:12.5px; font-weight:500; margin:2px 0 6px; }
+  .rule p { color:#bdb6a8; }
+
+  /* colour script */
+  .script { display:flex; height:180px; margin-top:24px; border-radius:2px; overflow:hidden; }
+  .script div { flex:1; position:relative; cursor:pointer; }
+  .script div:hover { outline:1px solid #fff; outline-offset:-1px; z-index:1; }
+  .scriptpal { display:flex; height:44px; }
+  .scriptpal .col { flex:1; display:flex; flex-direction:column; }
+  .scriptpal .col div { width:100%; }
+  .scriptlab { display:flex; margin-top:8px; }
+  .scriptlab div { border-left:1px solid #3a3833; padding:2px 6px; color:var(--dim); font-size:10.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .peek { position:fixed; pointer-events:none; z-index:20; width:360px; border:1px solid #444; display:none; box-shadow:0 10px 40px rgba(0,0,0,.6); }
+  .peek img { width:100%; display:block; } .peek div { background:#000; padding:6px 8px; font-size:11px; }
+
+  /* master + accents */
+  .master { display:flex; height:120px; margin-top:24px; border-radius:2px; overflow:hidden; }
+  .master div { cursor:pointer; display:flex; align-items:flex-end; padding:8px; font-size:10.5px; }
+  .accents { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:18px; margin-top:24px; }
+  .acc { cursor:pointer; }
+  .acc .crop { height:110px; background-repeat:no-repeat; border-radius:2px 2px 0 0; }
+  .acc .sw { height:46px; border-radius:0 0 2px 2px; }
+  .acc .t { margin-top:8px; display:flex; justify-content:space-between; }
+
+  /* chart */
+  .chartwrap { display:grid; grid-template-columns:1fr 340px; gap:32px; margin-top:24px; align-items:start; }
+  svg text { font-family:"IBM Plex Mono",monospace; fill:#857f73; font-size:10.5px; }
+  .legend p { margin-bottom:12px; color:#bdb6a8; }
+
+  /* scenes */
+  .scene { padding:56px 0; border-top:1px solid var(--line); margin-top:56px; }
+  .scene .top { display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:end; }
+  .mosaic { display:grid; grid-template-columns:repeat(3,1fr); margin-top:24px; }
+  .mosaic img { width:100%; aspect-ratio:2/1; object-fit:cover; display:block; cursor:zoom-in; }
+  .mosaic.m2 img:first-child { grid-column:span 2; grid-row:span 2; }
+  .gpal { display:flex; height:56px; margin-top:2px; }
+  .gpal div { cursor:pointer; }
+  .gpalhex { display:flex; margin-top:6px; } .gpalhex span { color:var(--dim); font-size:10.5px; cursor:pointer; overflow:hidden; }
+  .metrics { display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr; gap:24px; margin-top:28px; }
+  .metric { background:var(--panel); padding:16px; border-radius:2px; }
+  .bars .b { display:grid; grid-template-columns:78px 1fr 44px; align-items:center; gap:8px; margin-top:8px; }
+  .bars .track { height:6px; background:#26251f; position:relative; border-radius:3px; }
+  .bars .fill { position:absolute; top:0; bottom:0; border-radius:3px; background:var(--ink); }
+  .bars .avgmark { position:absolute; top:-3px; bottom:-3px; width:1px; background:#857f73; }
+  .split { display:flex; gap:10px; margin-top:10px; align-items:center; }
+  .split .chip { flex:1; }
+  .split .chip i { display:block; height:54px; border-radius:2px; }
+  .split .arrow { color:var(--dim); }
+
+  .table { width:100%; border-collapse:collapse; margin-top:24px; }
+  .table th, .table td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .table th { color:var(--dim); font-weight:400; }
+  .table i { display:inline-block; width:64px; height:22px; border-radius:2px; vertical-align:middle; }
+
+  .recipe { display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-top:24px; }
+  .card { background:var(--panel); padding:24px; border-radius:2px; }
+  .card ol { margin:12px 0 0 18px; color:#bdb6a8; } .card li { margin-bottom:8px; }
+  .card li b { color:var(--ink); font-weight:500; }
+  .dont { margin-top:24px; }
+  .foot { color:var(--dim); padding:72px 0 96px; max-width:760px; }
+
+  .lb { position:fixed; inset:0; background:rgba(0,0,0,.94); display:none; align-items:center; justify-content:center; z-index:30; cursor:zoom-out; flex-direction:column; gap:10px; }
+  .lb.on { display:flex; } .lb img { max-width:92vw; max-height:84vh; } .lb .pal { display:flex; width:min(92vw,1200px); height:28px; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:4px; opacity:0; transition:opacity .2s; z-index:40; }
+  .toast.on { opacity:1; }
+  @media (max-width:900px) { .scene .top,.recipe,.chartwrap { grid-template-columns:1fr; } .metrics { grid-template-columns:1fr 1fr; } .nums { grid-template-columns:1fr 1fr; } .hero h1 { font-size:60px; } }
+</style>
+</head>
+<body>
+
+<header class="hero" style="background-image:url(odyssey/sea_2.jpg)">
+  <a class="back" href="index.html">← All Greek god titles</a>
+  <div class="in">
+    <div class="k">Colour grading deep dive · 47 frames · 8 scene worlds</div>
+    <h1>The Odyssey</h1>
+    <p>Christopher Nolan, 2026. Shot on IMAX film by Hoyte van Hoytema. Two looks run through the film: grey, low-saturation daylight with cool shadows, and nights lit by a single fire.</p>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <a href="#summary">The grade in numbers</a><a href="#script">Colour script</a><a href="#palette">Palette &amp; accents</a>
+  <a href="#map">Two worlds</a><a href="#scenes">Scene by scene</a><a href="#split">Split-toning</a><a href="#recipe">Recipe</a>
+</div></nav>
+
+<div class="wrap">
+
+<section id="summary">
+  <div class="k">01 · Summary</div>
+  <h2>A muted daylight grade and amber nights</h2>
+  <p class="lede">Daylight scenes sit at around 0.2 saturation, close to black-and-white. Their shadows lean steel-blue and their highlights lean olive-cream, a split so slight it reads as overcast weather. Night and interior scenes switch to fire: saturation doubles or triples, and everything the fire doesn't reach goes to black.</p>
+  <div class="nums" id="nums"></div>
+  <div class="rules">
+    <div class="rule"><div class="n">i</div><h4>Colour comes from objects</h4><p>The grade drains the whole frame, and saturated colour comes only from something physical in the shot: a rust sail, a red crest, a blue robe, a torch.</p></div>
+    <div class="rule"><div class="n">ii</div><h4>One light source at night</h4><p>Fire scenes have no fill light. Fire-scene frames average 0.15 brightness, the cave 0.12, and faces sit in the dark until the fire catches them.</p></div>
+    <div class="rule"><div class="n">iii</div><h4>Whites are haze</h4><p>Skies and sea mist clip to cream (#E2DDC9), not pure white. Ithaca, the place Odysseus is trying to reach, is the brightest world in the film.</p></div>
+    <div class="rule"><div class="n">iv</div><h4>No teal-and-orange push</h4><p>Daylight warmth sits at about zero across the camp and the sea. Unlike the 2010s myth films, this grade doesn't add colour.</p></div>
+  </div>
+</section>
+
+<section id="script">
+  <div class="k">02 · Colour script</div>
+  <h2>The film as a strip of colour</h2>
+  <p class="lede">Each bar is the average colour of one frame, grouped by scene world in story order. Underneath, each frame's 5-colour palette, dark at the bottom and light at the top. Hover over a bar to see its frame.</p>
+  <div class="script" id="scriptEl"></div>
+  <div class="scriptpal" id="scriptPal"></div>
+  <div class="scriptlab" id="scriptLab"></div>
+</section>
+
+<section id="palette">
+  <div class="k">03 · Palette</div>
+  <h2>Master palette</h2>
+  <p class="lede">The 12 colours that make up all 47 frames, sized by how much of the frames each one covers. Click a colour to copy its hex.</p>
+  <div class="master" id="masterEl"></div>
+
+  <h3 style="margin-top:56px">Accents, sampled from the frames</h3>
+  <p class="lede">Each swatch comes from the lit part of a specific object in a specific frame, shown above it. These are the few saturated colours the film allows itself.</p>
+  <div class="accents" id="accEl"></div>
+</section>
+
+<section id="map">
+  <div class="k">04 · Two worlds</div>
+  <h2>Warmth against saturation</h2>
+  <div class="chartwrap">
+    <div id="scatter"></div>
+    <div class="legend">
+      <p>Each dot is one frame, filled with that frame's average colour and sized by brightness. Hover a dot to see its frame.</p>
+      <p><b>Lower left:</b> the daylight world (camp, sea, Ithaca cliffs). Neutral to cool, saturation below 0.25, bright.</p>
+      <p><b>Upper right:</b> the fire world (cave, palace, night fires). Warm, saturation 0.4–0.7, dark.</p>
+      <p>Almost nothing sits between the two. That empty middle is the main choice in this grade.</p>
+    </div>
+  </div>
+</section>
+
+<section id="scenes">
+  <div class="k">05 · Scene by scene</div>
+  <h2>8 scene worlds</h2>
+  <p class="lede">Each world shows its frames, an 8-colour palette, a brightness histogram, its hue spread, and its shadow and highlight tints. In the bar charts, the grey tick marks the film average.</p>
+  <div id="scenesEl"></div>
+</section>
+
+<section id="split">
+  <div class="k">06 · Split-toning</div>
+  <h2>Which way shadows and highlights lean</h2>
+  <p class="lede">The tint swatches exaggerate each zone's colour cast 3× around neutral grey, so you can see which way it leans. The raw swatch is the actual average colour of that zone.</p>
+  <table class="table" id="splitEl"></table>
+</section>
+
+<section id="recipe">
+  <div class="k">07 · Recipe</div>
+  <h2>How to rebuild the look</h2>
+  <div class="recipe">
+    <div class="card">
+      <div class="k">Daylight world</div>
+      <h3>Camp, sea, Ithaca</h3>
+      <ol>
+        <li><b>Saturation to ~0.2.</b> Pull global saturation down 35–45%. Skin should still read as skin, but greens go olive-grey.</li>
+        <li><b>Lift shadows toward steel.</b> Nudge the lift wheel toward <code>#758388</code>, just enough that blacks read as wet iron, not neutral.</li>
+        <li><b>Highlights to cream, not white.</b> Pull the gain toward <code>#E2DDC9</code>. Let skies clip there.</li>
+        <li><b>Keep contrast wide.</b> The 5th to 95th percentile brightness range is about 0.73–0.9. Don't flatten into a "log" look.</li>
+        <li><b>Leave warmth neutral.</b> Don't add orange to skin or teal to the sea.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <div class="k">Fire world</div>
+      <h3>Night, cave, palace</h3>
+      <ol>
+        <li><b>One practical light.</b> Fire or torch only, about 1900–2200K. No fill, no rim light, no moonlight blue.</li>
+        <li><b>Crush the shadows.</b> Average brightness 0.12–0.24. Anything the flame doesn't reach goes to black.</li>
+        <li><b>Saturate the warm range only.</b> Push oranges and yellows (#EA6A02, #FAA516). Blues stay neutral or near black.</li>
+        <li><b>Gold surfaces carry the frame.</b> Walls and bronze (#B7790A) bounce the fire and become the midtone.</li>
+        <li><b>Optional dusk edge.</b> At the camp fires, the sky stays a deep blue-grey so the amber pops against it.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="card dont">
+    <div class="k">Avoid</div>
+    <p style="margin-top:8px;color:#bdb6a8">Glowing gods, golden-hour lens flares, a teal sea, saturated blue skies, purple night skies, glossy fantasy gold. Every one of these turns the look into Clash of the Titans.</p>
+  </div>
+</section>
+
+<p class="foot">Frames are trailer and publicity stills found through web image search; fan-made AI art and premiere photos were excluded by hand. Frames are cropped to 2:1. All numbers are computed from those frames: brightness is Rec. 709 luma (0 to 1), saturation is mean HLS saturation, warmth is mean (R − B), contrast is the 95th minus 5th percentile of brightness. Shadows are pixels below 0.22 brightness, highlights above 0.65. Treat this as a reading of the trailer frames, not a colourist's spec.</p>
+</div>
+
+<div class="peek" id="peek"><img alt=""><div></div></div>
+<div class="lb" id="lb"><img id="lbImg" alt=""><div class="pal" id="lbPal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const MOOD = {
+  camp:"Overcast Aegean beach and pine forest. Iron, grey wool and slate sea; the only colour is a red helmet crest. Cool shadows, olive-grey highlights.",
+  horse:"Low sun through sea mist and sand haze, so everything collapses into one tan. The warmest daylight in the film, and the only sepia world.",
+  sea:"Slate water under flat skies, ships in silhouette at dusk, one rust-red sail. The coolest world in the film.",
+  fire:"One fire in frame and nothing else lit. Outdoors at blue hour the shadows go blue-black; indoors they sink to brown. Either way the firelight clips to amber.",
+  cave:"Close to monochrome: orange firelight on rock, no fill, faces cut out of black. The darkest world in the film.",
+  isles:"The wanderings mix light: silver beach haze, red sunset light on skin, and dark firelit interiors.",
+  ithx:"The brightest world in the film: milky sea haze, cream sky, blue robes against pale stone. Ithaca reads as clean air.",
+  ithi:"Ochre and gold walls lit by torches, with near-black costumes. The warmest and most saturated world in the film."
+};
+const toast = document.getElementById("toast");
+const copy = h => { navigator.clipboard.writeText(h); toast.textContent = "Copied " + h; toast.classList.add("on"); setTimeout(() => toast.classList.remove("on"), 1100); };
+const lum = h => { const n = parseInt(h.slice(1),16); return (0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255; };
+const peek = document.getElementById("peek");
+function showPeek(e, src, txt) { peek.style.display = "block"; peek.querySelector("img").src = src; peek.querySelector("div").textContent = txt;
+  const x = Math.min(e.clientX + 16, innerWidth - 380), y = Math.min(e.clientY + 16, innerHeight - 220); peek.style.left = x + "px"; peek.style.top = y + "px"; }
+const hidePeek = () => peek.style.display = "none";
+const lb = document.getElementById("lb");
+function zoom(f) { document.getElementById("lbImg").src = f.file; document.getElementById("lbPal").innerHTML = f.palette.map(c => `<div style="flex:${c.pct};background:${c.hex}"></div>`).join(""); lb.classList.add("on"); }
+lb.onclick = () => lb.classList.remove("on");
+document.addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("on"); });
+
+fetch("odyssey/data.json").then(r => r.json()).then(D => {
+  const G = D.groups, F = D.frames, O = D.overall, gname = Object.fromEntries(G.map(g => [g.key, g.name]));
+  const avg = k => F.reduce((s, f) => s + f[k], 0) / F.length;
+
+  document.getElementById("nums").innerHTML = [
+    ["Mean brightness", O.lum.toFixed(2), "0 = black, 1 = white"],
+    ["Mean saturation", O.sat.toFixed(2), "daylight 0.18–0.23 · fire 0.44–0.63"],
+    ["Warmth (R − B)", (O.warm > 0 ? "+" : "") + O.warm.toFixed(3), "daylight about 0 · palace +0.23"],
+    ["Contrast (p95 − p5)", O.contrast.toFixed(2), "wide range, deep blacks"],
+  ].map(([a,b,c]) => `<div class="num"><div class="k">${a}</div><b>${b}</b><div class="dim">${c}</div></div>`).join("");
+
+  // colour script
+  const sEl = document.getElementById("scriptEl"), pEl = document.getElementById("scriptPal");
+  sEl.innerHTML = F.map((f,i) => `<div data-i="${i}" style="background:${f.avg}"></div>`).join("");
+  pEl.innerHTML = F.map(f => `<div class="col">${[...f.palette].reverse().map(c => `<div style="flex:${c.pct};background:${c.hex}"></div>`).join("")}</div>`).join("");
+  sEl.querySelectorAll("div").forEach(d => { const f = F[+d.dataset.i];
+    d.onmousemove = e => showPeek(e, f.file, `${gname[f.group]} · avg ${f.avg}`); d.onmouseleave = hidePeek; d.onclick = () => zoom(f); });
+  document.getElementById("scriptLab").innerHTML = G.map(g => `<div style="flex:${g.n}">${g.name}</div>`).join("");
+
+  // master + accents
+  document.getElementById("masterEl").innerHTML = O.palette.map(c => `<div data-h="${c.hex}" style="flex:${c.pct};background:${c.hex};color:${lum(c.hex) > .55 ? '#111' : '#eee'}">${c.hex}<br>${c.pct}%</div>`).join("");
+  document.getElementById("accEl").innerHTML = D.accents.map(a => { const [x0,y0,x1,y1] = a.box, w = x1-x0, h = y1-y0;
+    const bs = `${100/w}% ${100/h}%`, bp = `${w>=1?0:x0/(1-w)*100}% ${h>=1?0:y0/(1-h)*100}%`;
+    return `<div class="acc" data-h="${a.hex}"><div class="crop" style="background-image:url(${a.file});background-size:${bs};background-position:${bp}"></div><div class="sw" style="background:${a.hex}"></div><div class="t"><span>${a.name}</span><span class="dim">${a.hex}</span></div></div>`; }).join("");
+
+  // scatter
+  const W = 900, H = 480, m = {l:56, r:20, t:20, b:44};
+  const xs = F.map(f => f.warm), ys = F.map(f => f.sat);
+  const x0 = Math.min(-.08, ...xs) - .02, x1 = Math.max(...xs) + .03, y1 = Math.max(...ys) + .05;
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - v / y1 * (H - m.t - m.b);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for (let v = 0; v <= y1; v += .1) svg += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e1e1b"/><text x="${m.l-8}" y="${Y(v)+3}" text-anchor="end">${v.toFixed(1)}</text>`;
+  for (let v = Math.ceil(x0*20)/20; v <= x1; v += .05) svg += `<line y1="${m.t}" y2="${H-m.b}" x1="${X(v)}" x2="${X(v)}" stroke="${Math.abs(v)<.001?'#3a3833':'#1a1a18'}"/><text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle">${v>0?'+':''}${v.toFixed(2)}</text>`;
+  svg += `<text x="${(W+m.l)/2}" y="${H-6}" text-anchor="middle">warmth (R − B) →  warmer</text><text x="14" y="${(H)/2}" transform="rotate(-90 14 ${H/2})" text-anchor="middle">saturation</text>`;
+  F.forEach((f,i) => svg += `<circle data-i="${i}" cx="${X(f.warm)}" cy="${Y(f.sat)}" r="${6 + f.lum*16}" fill="${f.avg}" stroke="#ece6d8" stroke-opacity=".35" style="cursor:pointer"/>`);
+  document.getElementById("scatter").innerHTML = svg + "</svg>";
+  document.querySelectorAll("#scatter circle").forEach(c => { const f = F[+c.dataset.i];
+    c.onmousemove = e => showPeek(e, f.file, `${gname[f.group]} · warmth ${f.warm.toFixed(3)} · sat ${f.sat.toFixed(2)}`); c.onmouseleave = hidePeek; c.onclick = () => zoom(f); });
+
+  // scenes
+  const A = {lum:avg("lum"), sat:avg("sat"), warm:avg("warm"), contrast:avg("contrast")};
+  const hueRing = g => { const R = 76, r = 40, c = 80, mx = Math.max(...g.hues) || 1; let s = `<svg viewBox="0 0 160 160" width="170">`;
+    g.hues.forEach((v,i) => { const a0 = (i/24)*2*Math.PI - Math.PI/2, a1 = ((i+1)/24)*2*Math.PI - Math.PI/2, rr = r + (R - r) * (0.12 + .88 * Math.sqrt(v/mx));
+      const p = (a, rad) => `${c + rad*Math.cos(a)},${c + rad*Math.sin(a)}`;
+      s += `<path d="M${p(a0,r)} L${p(a0,rr)} A${rr},${rr} 0 0 1 ${p(a1,rr)} L${p(a1,r)} A${r},${r} 0 0 0 ${p(a0,r)}" fill="hsl(${i*15+7.5},70%,50%)" opacity="${.28 + .72*v/mx}"/>`; });
+    return s + `<circle cx="80" cy="80" r="34" fill="${g.avg}"/></svg>`; };
+  const hist = g => { const mx = Math.max(...g.hist); let s = `<svg viewBox="0 0 200 70" width="100%" preserveAspectRatio="none">`;
+    g.hist.forEach((v,i) => { const h = v/mx*60; s += `<rect x="${i*10+1}" y="${64-h}" width="8" height="${h}" fill="hsl(0,0%,${10+i*4.5}%)" stroke="#444" stroke-width=".3"/>`; });
+    return s + `</svg><div style="display:flex;justify-content:space-between" class="dim"><span>black</span><span>white</span></div>`; };
+  const bar = (label, v, a, lo, hi, fmt) => { const pct = x => Math.max(0, Math.min(100, (x-lo)/(hi-lo)*100));
+    const z = pct(Math.max(lo, 0)), p = pct(v);
+    return `<div class="b"><span class="dim">${label}</span><div class="track"><div class="fill" style="left:${Math.min(z,p)}%;width:${Math.abs(p-z)}%"></div><div class="avgmark" style="left:${pct(a)}%"></div></div><span>${fmt(v)}</span></div>`; };
+
+  document.getElementById("scenesEl").innerHTML = G.map((g, gi) => { const fr = F.filter(f => f.group === g.key);
+    return `<div class="scene" id="s-${g.key}">
+      <div class="top"><div><div class="k">World ${gi+1} of ${G.length} · ${fr.length} frames</div><h3 style="font-size:40px;margin-top:4px">${g.name}</h3></div><p style="color:#c9c2b3;font-size:13px">${MOOD[g.key]}</p></div>
+      <div class="mosaic ${fr.length===6?"m2":""}" style="${fr.length===6?"":`grid-template-columns:repeat(${fr.length===8?4:fr.length},1fr)`}">${fr.map(f => `<img src="${f.file}" data-i="${F.indexOf(f)}" loading="lazy" alt="${g.name} frame">`).join("")}</div>
+      <div class="gpal">${g.palette.map(c => `<div data-h="${c.hex}" style="flex:${c.pct};background:${c.hex}" title="${c.hex} · ${c.pct}%"></div>`).join("")}</div>
+      <div class="gpalhex">${g.palette.map(c => `<span data-h="${c.hex}" style="flex:${c.pct}">${c.pct > 6 ? c.hex : ""}</span>`).join("")}</div>
+      <div class="metrics">
+        <div class="metric bars"><div class="k">Measurements</div>
+          ${bar("brightness", g.lum, A.lum, 0, .7, v => v.toFixed(2))}
+          ${bar("saturation", g.sat, A.sat, 0, .7, v => v.toFixed(2))}
+          ${bar("warmth", g.warm, A.warm, -.1, .3, v => (v>0?"+":"") + v.toFixed(2))}
+          ${bar("contrast", g.contrast, A.contrast, 0, 1, v => v.toFixed(2))}
+        </div>
+        <div class="metric"><div class="k">Brightness histogram</div><div style="margin-top:10px">${hist(g)}</div></div>
+        <div class="metric" style="display:flex;flex-direction:column;align-items:center"><div class="k" style="align-self:flex-start">Hue spread</div>${hueRing(g)}<div class="dim" style="font-size:10.5px">centre = average colour</div></div>
+        <div class="metric"><div class="k">Split-tone</div>
+          <div class="split"><div class="chip"><i style="background:${g.shadow}"></i><div class="dim">shadows</div>${g.shadow}</div><span class="arrow">→</span><div class="chip"><i style="background:${g.highlight}"></i><div class="dim">highlights</div>${g.highlight}</div></div>
+        </div>
+      </div></div>`; }).join("");
+  document.querySelectorAll(".mosaic img").forEach(im => im.onclick = () => zoom(F[+im.dataset.i]));
+
+  // split table
+  document.getElementById("splitEl").innerHTML = `<tr><th>World</th><th>Shadows (raw)</th><th>Shadow tint</th><th>Midtone tint</th><th>Highlight tint</th><th>Highlights (raw)</th></tr>` +
+    G.map(g => `<tr><td>${g.name}</td><td><i style="background:${g.shadow_raw}"></i> <span class="dim">${g.shadow_raw}</span></td><td><i style="background:${g.shadow}"></i> ${g.shadow}</td><td><i style="background:${g.mid}"></i> ${g.mid}</td><td><i style="background:${g.highlight}"></i> ${g.highlight}</td><td><i style="background:${g.highlight_raw || '#000'}"></i> <span class="dim">${g.highlight_raw || "none"}</span></td></tr>`).join("");
+
+  document.querySelectorAll("[data-h]").forEach(el => el.onclick = () => copy(el.dataset.h));
+});
+</script>
+</body>
+</html>

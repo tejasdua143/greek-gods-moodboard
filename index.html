@@ -66,7 +66,7 @@
 
 <script>
 const T = [
-  {k:"odyssey", t:"The Odyssey", y:"2026 · film · Nolan", n:"$1.0B+ worldwide",
+  {k:"odyssey", deep:"odyssey.html", t:"The Odyssey", y:"2026 · film · Nolan", n:"$1.0B+ worldwide",
    mood:"Cold, steel-grey sea and overcast daylight, broken up by firelit night scenes in amber. Shot on IMAX film with natural light, so it stays low in saturation: no fantasy glow anywhere."},
   {k:"wonderwoman", t:"Wonder Woman", y:"2017 · film", n:"$822M",
    mood:"Themyscira is the most saturated world here: turquoise water, green cliffs and gold armour, in a teal-heavy grade. London and the war scenes drain into blue-black."},
@@ -100,7 +100,7 @@ const shots = k => [1,2,3,4,5,6].map(i => `stills/${k}_${i}.jpg`);
 fetch("palettes.json").then(r => r.json()).then(P => {
   document.getElementById("wallEl").innerHTML = T.map((x, i) => `
     <div class="wrow">
-      <div class="lab"><b>${i+1}. ${x.t}</b>${x.n}</div>
+      <div class="lab"><b>${i+1}. ${x.t}</b>${x.n}${x.deep?`<a href="${x.deep}" style="color:#e9c46a;margin-top:4px">Deep dive →</a>`:""}</div>
       ${shots(x.k).map(s => `<img src="${s}" loading="lazy" alt="${x.t} frame">`).join("")}
       <div class="chip"><div style="background:${P[x.k].accent}" title="${P[x.k].accent}"></div></div>
     </div>`).join("");
@@ -113,7 +113,7 @@ fetch("palettes.json").then(r => r.json()).then(P => {
         <div class="rank">${String(i+1).padStart(2,"0")}</div>
         <div class="title">${x.t}</div>
         <div class="row">${x.y}<br>${x.n}</div>
-        <div class="mood">${x.mood}</div>
+        <div class="mood">${x.mood}</div>${x.deep?`<a href="${x.deep}" style="display:inline-block;margin-top:12px;color:#e9c46a">Open the full grading deep dive →</a>`:""}
         <div class="bar">${g.map(c => `<div data-h="${c.hex}" style="background:${c.hex};flex:${c.pct}" title="${c.hex} · ${c.pct}%"></div>`).join("")}</div>
         <div class="hexes">${g.map(c => `<span data-h="${c.hex}"><i style="background:${c.hex}"></i>${c.hex}</span>`).join("")}</div>
         <div class="acc" data-h="${P[x.k].accent}"><i style="background:${P[x.k].accent}"></i>accent ${P[x.k].accent}</div>
